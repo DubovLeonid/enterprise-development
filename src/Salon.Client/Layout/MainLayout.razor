@@ -1,0 +1,46 @@
+@inherits LayoutComponentBase
+
+<div class="app-shell">
+    <aside class="sidebar">
+        <a class="brand" href="/">
+            <span class="brand-mark">a.</span>
+            <span class="brand-name">atelier <small>BEAUTY SALON</small></span>
+        </a>
+
+        <div class="nav-caption">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+        <nav class="side-nav">
+            <NavLink href="/" Match="NavLinkMatch.All"><span class="nav-symbol">⌂</span>Обзор</NavLink>
+            <NavLink href="/appointments"><span class="nav-symbol">▦</span>Записи</NavLink>
+            <NavLink href="/clients"><span class="nav-symbol">♙</span>Клиенты</NavLink>
+            <NavLink href="/masters"><span class="nav-symbol">✧</span>Мастера</NavLink>
+            <NavLink href="/services"><span class="nav-symbol">◇</span>Услуги</NavLink>
+        </nav>
+
+        <div class="nav-caption nav-caption-spaced">АНАЛИТИКА</div>
+        <nav class="side-nav">
+            <NavLink href="/analytics"><span class="nav-symbol">▥</span>Отчёты и статистика</NavLink>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="sidebar-bottom-icon">✦</div>
+            <div>
+                <strong>Красота в деталях</strong>
+                <span>Управление салоном</span>
+            </div>
+        </div>
+    </aside>
+
+    <div class="main-column">
+        <header class="topbar">
+            <div>
+                <div class="topbar-eyebrow">ПАНЕЛЬ УПРАВЛЕНИЯ</div>
+                <div class="topbar-title">Салон красоты <span>·</span> Atelier</div>
+            </div>
+            <div class="topbar-status"><span class="status-dot"></span>Рабочее пространство</div>
+        </header>
+        <main class="page-content">
+            @Body
+        </main>
+        <footer class="footer">Atelier Beauty Salon <span>·</span> Система управления салоном</footer>
+    </div>
+</div>

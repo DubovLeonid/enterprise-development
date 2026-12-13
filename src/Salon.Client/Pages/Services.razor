@@ -1,0 +1,246 @@
+@page "/services"
+@inject SalonApiClient Api
+@inject IJSRuntime JS
+
+<PageTitle>Услуги — Atelier</PageTitle>
+
+<section class="page-heading-row">
+    <div>
+        <div class="eyebrow">ПРАЙС-ЛИСТ</div>
+        <h1>Услуги</h1>
+        <p class="page-lead">Каталог услуг салона, стоимость и продолжительность процедур.</p>
+    </div>
+    <button class="button button-primary" @onclick="StartCreate">＋ Добавить услугу</button>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-error">@errorMessage</div>
+}
+@if (!string.IsNullOrWhiteSpace(successMessage))
+{
+    <div class="alert alert-success">@successMessage</div>
+}
+
+@if (showForm)
+{
+    <section class="panel form-panel">
+        <div class="panel-heading">
+            <div>
+                <div class="eyebrow">КАТАЛОГ УСЛУГ</div>
+                <h2>@(editingId.HasValue ? "Редактирование услуги" : "Новая услуга")</h2>
+            </div>
+            <button class="icon-button" type="button" title="Закрыть" @onclick="CancelForm">×</button>
+        </div>
+        <EditForm Model="@form" OnValidSubmit="@SaveAsync">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            <div class="form-grid">
+                <div class="field field-wide">
+                    <label for="service-name">Название услуги</label>
+                    <InputText id="service-name" class="form-control" @bind-Value="form.Name" placeholder="Например, женская стрижка" />
+                    <ValidationMessage For="@(() => form.Name)" />
+                </div>
+                <div class="field">
+                    <label for="service-category">Категория</label>
+                    <InputSelect id="service-category" class="form-control" @bind-Value="form.Category">
+                        <option value="Hairdressing">Парикмахерские услуги</option>
+                        <option value="Nails">Маникюр и педикюр</option>
+                        <option value="Cosmetology">Косметология</option>
+                        <option value="Makeup">Макияж</option>
+                        <option value="Massage">Массаж</option>
+                    </InputSelect>
+                </div>
+                <div class="field">
+                    <label for="service-price">Стоимость, ₽</label>
+                    <InputNumber id="service-price" class="form-control" @bind-Value="form.Price" min="0.01" step="0.01" />
+                    <ValidationMessage For="@(() => form.Price)" />
+                </div>
+                <div class="field">
+                    <label for="service-duration">Длительность, минут</label>
+                    <InputNumber id="service-duration" class="form-control" @bind-Value="form.DurationMinutes" min="1" max="480" />
+                    <ValidationMessage For="@(() => form.DurationMinutes)" />
+                </div>
+            </div>
+            <div class="form-actions">
+                <button class="button button-primary" type="submit" disabled="@isSaving">@(isSaving ? "Сохранение..." : "Сохранить")</button>
+                <button class="button button-secondary" type="button" @onclick="CancelForm">Отмена</button>
+            </div>
+        </EditForm>
+    </section>
+}
+
+@if (isLoading)
+{
+    <div class="loading-panel"><span class="loader"></span>Загружаем услуги...</div>
+}
+else if (!services.Any())
+{
+    <div class="panel empty-inline">В каталоге пока нет услуг. Добавьте первую услугу.</div>
+}
+else
+{
+    <section class="service-grid">
+        @foreach (var service in services)
+        {
+            <article class="service-card">
+                <div class="service-card-top">
+                    <span class="service-icon">@CategoryIcon(service.Category)</span>
+                    <span class="category-chip">@CategoryLabel(service.Category)</span>
+                </div>
+                <h2>@service.Name</h2>
+                <div class="service-meta"><span>◷ @DurationLabel(service.DurationMinutes)</span><span>Услуга салона</span></div>
+                <div class="service-card-bottom">
+                    <div class="service-price">@service.Price.ToString("N0", CultureInfo.GetCultureInfo("ru-RU")) <small>₽</small></div>
+                    <div class="row-actions">
+                        <button class="icon-button" type="button" title="Редактировать" @onclick="() => StartEdit(service)">✎</button>
+                        <button class="icon-button danger-button" type="button" title="Удалить" @onclick="() => DeleteAsync(service)">⌫</button>
+                    </div>
+                </div>
+            </article>
+        }
+        <button class="service-card add-service-card" type="button" @onclick="StartCreate">
+            <span class="add-service-icon">＋</span>
+            <strong>Добавить услугу</strong>
+            <span>Пополнить каталог салона</span>
+        </button>
+    </section>
+}
+
+@code {
+    private List<ServiceDto> services = [];
+    private CreateServiceDto form = NewForm();
+    private Guid? editingId;
+    private bool showForm;
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? errorMessage;
+    private string? successMessage;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        try
+        {
+            services = await Api.GetServicesAsync();
+            errorMessage = null;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void StartCreate()
+    {
+        form = NewForm();
+        editingId = null;
+        showForm = true;
+        errorMessage = null;
+        successMessage = null;
+    }
+
+    private void StartEdit(ServiceDto service)
+    {
+        form = new CreateServiceDto
+        {
+            Name = service.Name,
+            Category = service.Category,
+            Price = service.Price,
+            DurationMinutes = service.DurationMinutes
+        };
+        editingId = service.Id;
+        showForm = true;
+        errorMessage = null;
+        successMessage = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        isSaving = true;
+        errorMessage = null;
+        try
+        {
+            if (editingId.HasValue)
+            {
+                await Api.UpdateServiceAsync(editingId.Value, form);
+                successMessage = "Услуга обновлена.";
+            }
+            else
+            {
+                await Api.CreateServiceAsync(form);
+                successMessage = "Услуга добавлена в каталог.";
+            }
+            showForm = false;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task DeleteAsync(ServiceDto service)
+    {
+        var confirmed = await JS.InvokeAsync<bool>("confirm", $"Удалить услугу «{service.Name}»?");
+        if (!confirmed) return;
+
+        try
+        {
+            await Api.DeleteServiceAsync(service.Id);
+            successMessage = "Услуга удалена.";
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private void CancelForm() => showForm = false;
+
+    private static CreateServiceDto NewForm() => new()
+    {
+        Category = ServiceCategory.Hairdressing,
+        Price = 1500,
+        DurationMinutes = 60
+    };
+
+    private static string CategoryLabel(ServiceCategory category) => category switch
+    {
+        ServiceCategory.Hairdressing => "Парикмахерские",
+        ServiceCategory.Nails => "Маникюр и педикюр",
+        ServiceCategory.Cosmetology => "Косметология",
+        ServiceCategory.Makeup => "Макияж",
+        ServiceCategory.Massage => "Массаж",
+        _ => "Другое"
+    };
+
+    private static string CategoryIcon(ServiceCategory category) => category switch
+    {
+        ServiceCategory.Hairdressing => "✂",
+        ServiceCategory.Nails => "♡",
+        ServiceCategory.Cosmetology => "✧",
+        ServiceCategory.Makeup => "◉",
+        ServiceCategory.Massage => "❋",
+        _ => "◇"
+    };
+
+    private static string DurationLabel(int minutes)
+    {
+        if (minutes < 60) return $"{minutes} мин";
+        return minutes % 60 == 0
+            ? $"{minutes / 60} ч"
+            : $"{minutes / 60} ч {minutes % 60} мин";
+    }
+}

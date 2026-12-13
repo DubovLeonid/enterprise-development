@@ -1,0 +1,219 @@
+@page "/analytics"
+@inject SalonApiClient Api
+
+<PageTitle>Аналитика — Atelier</PageTitle>
+
+<section class="page-heading-row">
+    <div>
+        <div class="eyebrow">ДАННЫЕ И ПОКАЗАТЕЛИ</div>
+        <h1>Аналитика салона</h1>
+        <p class="page-lead">Пять аналитических запросов предметной области «Салон красоты».</p>
+    </div>
+    <button class="button button-secondary" @onclick="LoadAsync" disabled="@isLoading">↻ Обновить данные</button>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-error">@errorMessage</div>
+}
+
+@if (isLoading)
+{
+    <div class="loading-panel"><span class="loader"></span>Получаем аналитику с сервера...</div>
+}
+else
+{
+    <section class="analytics-grid">
+        <article class="panel analytics-card analytics-wide">
+            <div class="analytics-card-heading">
+                <div class="analytics-number">01</div>
+                <div><div class="eyebrow">ОПЫТ КОМАНДЫ</div><h2>Мастера со стажем от 5 лет</h2></div>
+            </div>
+            <div class="analytics-summary"><strong>@(experiencedMasters?.Count ?? 0)</strong><span>специалистов соответствуют условию</span></div>
+            @if (experiencedMasters is { Count: > 0 })
+            {
+                <div class="compact-list">
+                    @foreach (var master in experiencedMasters)
+                    {
+                        <div class="compact-row"><span class="avatar avatar-lilac">@Initials(master.FullName)</span><span class="compact-main"><strong>@master.FullName</strong><small>@master.Specialization</small></span><span class="metric-value">@master.ExperienceYears лет</span></div>
+                    }
+                </div>
+            }
+            else
+            {
+                <p class="muted-cell">Подходящие мастера не найдены.</p>
+            }
+        </article>
+
+        <article class="panel analytics-card">
+            <div class="analytics-card-heading">
+                <div class="analytics-number">02</div>
+                <div><div class="eyebrow">РАСПИСАНИЕ</div><h2>Свободные окошки мастера</h2></div>
+            </div>
+            <div class="field analytics-select">
+                <label for="free-slots-master">Выберите мастера</label>
+                <select id="free-slots-master" class="form-control" @bind="selectedMasterId">
+                    <option value="">Выберите мастера</option>
+                    @foreach (var master in masters)
+                    {
+                        <option value="@master.Id">@master.FullName</option>
+                    }
+                </select>
+            </div>
+            <button class="button button-primary button-full" @onclick="LoadFreeSlotsAsync" disabled="@(string.IsNullOrWhiteSpace(selectedMasterId) || slotsLoading)">@(slotsLoading ? "Поиск..." : "Найти свободные окна")</button>
+            @if (freeSlots is not null)
+            {
+                <div class="result-caption">@freeSlots.Master · найдено: @freeSlots.Count</div>
+                @if (freeSlots.Windows.Count > 0)
+                {
+                    <div class="slot-list">
+                        @foreach (var slot in freeSlots.Windows)
+                        {
+                            <div class="slot-row"><span>@slot.Start.ToString("dd.MM.yyyy")</span><strong>@slot.Start.ToString("HH:mm") — @slot.End.ToString("HH:mm")</strong><small>@slot.DurationMinutes мин.</small></div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="muted-cell">Свободные окна не найдены.</p>
+                }
+            }
+        </article>
+
+        <article class="panel analytics-card">
+            <div class="analytics-card-heading">
+                <div class="analytics-number">03</div>
+                <div><div class="eyebrow">ПОПУЛЯРНОСТЬ</div><h2>Топ-5 услуг</h2></div>
+            </div>
+            @if (topServices is { Top.Count: > 0 })
+            {
+                <div class="rank-list">
+                    @for (var i = 0; i < topServices.Top.Count; i++)
+                    {
+                        var item = topServices.Top[i];
+                        <div class="rank-row"><span class="rank-index">0@(i + 1)</span><span class="rank-main"><strong>@item.ServiceName</strong><small>@item.Category</small></span><strong class="rank-count">@item.Count <small>зап.</small></strong></div>
+                    }
+                </div>
+            }
+            else
+            {
+                <p class="muted-cell">Нет данных о популярных услугах.</p>
+            }
+        </article>
+
+        <article class="panel analytics-card">
+            <div class="analytics-card-heading">
+                <div class="analytics-number">04</div>
+                <div><div class="eyebrow">ВОЗВРАЩАЕМОСТЬ</div><h2>Повторные записи за месяц</h2></div>
+            </div>
+            @if (repeatAppointments is not null)
+            {
+                <div class="big-metric">@repeatAppointments.TotalRepeats <small>повторных записей</small></div>
+                <div class="date-range">Период: @repeatAppointments.PeriodStart.ToString("dd.MM.yyyy") — @repeatAppointments.PeriodEnd.ToString("dd.MM.yyyy")</div>
+                @if (repeatAppointments.Clients.Count > 0)
+                {
+                    <div class="compact-list">
+                        @foreach (var client in repeatAppointments.Clients)
+                        {
+                            <div class="compact-row"><span class="avatar avatar-rose">@Initials(client.ClientName)</span><span class="compact-main"><strong>@client.ClientName</strong><small>Всего записей: @client.Total</small></span><span class="metric-value">+@client.Repeat</span></div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="muted-cell">Повторных записей за период нет.</p>
+                }
+            }
+        </article>
+
+        <article class="panel analytics-card analytics-wide">
+            <div class="analytics-card-heading">
+                <div class="analytics-number">05</div>
+                <div><div class="eyebrow">АКТИВНОСТЬ КЛИЕНТОВ</div><h2>Клиенты, записанные к нескольким мастерам</h2></div>
+            </div>
+            @if (loyalClients is not null)
+            {
+                <div class="analytics-summary"><strong>@loyalClients.Count</strong><span>клиентов посещают разных мастеров</span></div>
+                @if (loyalClients.Clients.Count > 0)
+                {
+                    <div class="table-scroll">
+                        <table class="data-table analytics-table">
+                            <thead><tr><th>Клиент</th><th>Дата рождения</th><th>Количество мастеров</th></tr></thead>
+                            <tbody>
+                                @foreach (var client in loyalClients.Clients)
+                                {
+                                    <tr><td><div class="person-cell"><span class="avatar avatar-rose">@Initials(client.ClientName)</span><strong>@client.ClientName</strong></div></td><td>@client.BirthDate.ToString("dd.MM.yyyy")</td><td><span class="experience-pill">@client.MastersCount маст.</span></td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+        </article>
+    </section>
+}
+
+@code {
+    private bool isLoading = true;
+    private bool slotsLoading;
+    private string? errorMessage;
+    private string selectedMasterId = string.Empty;
+    private List<MasterDto> masters = [];
+    private List<ExperiencedMasterDto>? experiencedMasters;
+    private FreeSlotsResponseDto? freeSlots;
+    private TopServicesResponseDto? topServices;
+    private RepeatAppointmentsResponseDto? repeatAppointments;
+    private LoyalClientsResponseDto? loyalClients;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        try
+        {
+            masters = await Api.GetMastersAsync();
+            experiencedMasters = await Api.GetExperiencedMastersAsync();
+            topServices = await Api.GetTopServicesAsync();
+            repeatAppointments = await Api.GetRepeatAppointmentsAsync();
+            loyalClients = await Api.GetLoyalClientsAsync();
+            freeSlots = null;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadFreeSlotsAsync()
+    {
+        if (!Guid.TryParse(selectedMasterId, out var masterId)) return;
+
+        slotsLoading = true;
+        errorMessage = null;
+        freeSlots = null;
+        try
+        {
+            freeSlots = await Api.GetFreeSlotsAsync(masterId);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            slotsLoading = false;
+        }
+    }
+
+    private static string Initials(string fullName)
+    {
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return string.Concat(parts.Take(2).Select(part => part[0])).ToUpperInvariant();
+    }
+}

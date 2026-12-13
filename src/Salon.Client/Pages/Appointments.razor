@@ -1,0 +1,275 @@
+@page "/appointments"
+@inject SalonApiClient Api
+@inject IJSRuntime JS
+
+<PageTitle>Записи — Atelier</PageTitle>
+
+<section class="page-heading-row">
+    <div>
+        <div class="eyebrow">РАСПИСАНИЕ САЛОНА</div>
+        <h1>Записи клиентов</h1>
+        <p class="page-lead">Управляйте визитами, мастерами и выбранными услугами.</p>
+    </div>
+    <button class="button button-primary" @onclick="StartCreate" disabled="@(clients.Count == 0 || masters.Count == 0 || services.Count == 0)">＋ Новая запись</button>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-error">@errorMessage</div>
+}
+@if (!string.IsNullOrWhiteSpace(successMessage))
+{
+    <div class="alert alert-success">@successMessage</div>
+}
+
+@if (clients.Count == 0 || masters.Count == 0 || services.Count == 0)
+{
+    <div class="alert alert-info">Чтобы создавать записи, сначала добавьте хотя бы одного клиента, мастера и услугу.</div>
+}
+
+@if (showForm)
+{
+    <section class="panel form-panel">
+        <div class="panel-heading">
+            <div>
+                <div class="eyebrow">ЗАПИСЬ НА УСЛУГУ</div>
+                <h2>@(editingId.HasValue ? "Редактирование записи" : "Новая запись")</h2>
+            </div>
+            <button class="icon-button" type="button" title="Закрыть" @onclick="CancelForm">×</button>
+        </div>
+        <EditForm Model="@form" OnValidSubmit="@SaveAsync">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            <div class="form-grid">
+                <div class="field">
+                    <label for="appointment-client">Клиент</label>
+                    <InputSelect id="appointment-client" class="form-control" @bind-Value="form.ClientId">
+                        <option value="00000000-0000-0000-0000-000000000000">Выберите клиента</option>
+                        @foreach (var client in clients)
+                        {
+                            <option value="@client.Id">@client.FullName</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="field">
+                    <label for="appointment-master">Мастер</label>
+                    <InputSelect id="appointment-master" class="form-control" @bind-Value="form.MasterId">
+                        <option value="00000000-0000-0000-0000-000000000000">Выберите мастера</option>
+                        @foreach (var master in masters)
+                        {
+                            <option value="@master.Id">@master.FullName — @master.Specialization</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="field field-wide">
+                    <label for="appointment-service">Услуга</label>
+                    <InputSelect id="appointment-service" class="form-control" @bind-Value="form.ServiceId">
+                        <option value="00000000-0000-0000-0000-000000000000">Выберите услугу</option>
+                        @foreach (var service in services)
+                        {
+                            <option value="@service.Id">@service.Name — @service.Price.ToString("N0", CultureInfo.GetCultureInfo("ru-RU")) ₽ / @service.DurationMinutes мин.</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="field">
+                    <label for="appointment-time">Дата и время</label>
+                    <InputDate id="appointment-time" class="form-control" Type="@InputDateType.DateTimeLocal" @bind-Value="form.StartTime" />
+                    <ValidationMessage For="@(() => form.StartTime)" />
+                </div>
+                <div class="field field-check">
+                    <label class="checkbox-label"><InputCheckbox @bind-Value="form.IsRegular" /> Постоянный клиент</label>
+                    <span class="field-hint">Отметьте, если клиент посещает салон регулярно.</span>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button class="button button-primary" type="submit" disabled="@isSaving">@(isSaving ? "Сохранение..." : "Сохранить запись")</button>
+                <button class="button button-secondary" type="button" @onclick="CancelForm">Отмена</button>
+            </div>
+        </EditForm>
+    </section>
+}
+
+<section class="panel table-panel">
+    <div class="panel-heading table-heading">
+        <div>
+            <div class="eyebrow">РАСПИСАНИЕ</div>
+            <h2>Все записи <span class="count-pill">@appointments.Count</span></h2>
+        </div>
+        <div class="search-box"><span>⌕</span><input aria-label="Поиск записей" placeholder="Поиск по клиенту или мастеру" @bind="searchText" @bind:event="oninput" /></div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="loading-panel"><span class="loader"></span>Загружаем записи...</div>
+    }
+    else if (!FilteredAppointments.Any())
+    {
+        <div class="empty-inline">Записи не найдены.</div>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead><tr><th>Дата и время</th><th>Клиент</th><th>Мастер</th><th>Услуга</th><th>Статус</th><th class="actions-column">Действия</th></tr></thead>
+                <tbody>
+                    @foreach (var appointment in FilteredAppointments)
+                    {
+                        <tr>
+                            <td><strong>@appointment.StartTime.ToString("dd.MM.yyyy")</strong><div class="muted-cell small-cell">@appointment.StartTime.ToString("HH:mm")</div></td>
+                            <td>@ClientName(appointment.ClientId)</td>
+                            <td>@MasterName(appointment.MasterId)</td>
+                            <td>@ServiceName(appointment.ServiceId)</td>
+                            <td>
+                                @if (appointment.IsRegular)
+                                {
+                                    <span class="status-pill status-regular">Постоянный</span>
+                                }
+                                else
+                                {
+                                    <span class="status-pill status-new">Обычная запись</span>
+                                }
+                            </td>
+                            <td class="row-actions">
+                                <button class="icon-button" type="button" title="Редактировать" @onclick="() => StartEdit(appointment)">✎</button>
+                                <button class="icon-button danger-button" type="button" title="Удалить" @onclick="() => DeleteAsync(appointment)">⌫</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    private List<AppointmentDto> appointments = [];
+    private List<ClientDto> clients = [];
+    private List<MasterDto> masters = [];
+    private List<ServiceDto> services = [];
+    private CreateAppointmentDto form = NewForm();
+    private Guid? editingId;
+    private bool showForm;
+    private bool isLoading = true;
+    private bool isSaving;
+    private string searchText = string.Empty;
+    private string? errorMessage;
+    private string? successMessage;
+
+    private IEnumerable<AppointmentDto> FilteredAppointments => appointments
+        .OrderByDescending(item => item.StartTime)
+        .Where(item => string.IsNullOrWhiteSpace(searchText)
+            || ClientName(item.ClientId).Contains(searchText, StringComparison.OrdinalIgnoreCase)
+            || MasterName(item.MasterId).Contains(searchText, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        try
+        {
+            clients = await Api.GetClientsAsync();
+            masters = await Api.GetMastersAsync();
+            services = await Api.GetServicesAsync();
+            appointments = await Api.GetAppointmentsAsync();
+            errorMessage = null;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void StartCreate()
+    {
+        form = NewForm();
+        editingId = null;
+        showForm = true;
+        errorMessage = null;
+        successMessage = null;
+    }
+
+    private void StartEdit(AppointmentDto appointment)
+    {
+        form = new CreateAppointmentDto
+        {
+            StartTime = appointment.StartTime,
+            ClientId = appointment.ClientId,
+            MasterId = appointment.MasterId,
+            ServiceId = appointment.ServiceId,
+            IsRegular = appointment.IsRegular
+        };
+        editingId = appointment.Id;
+        showForm = true;
+        errorMessage = null;
+        successMessage = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (form.ClientId == Guid.Empty || form.MasterId == Guid.Empty || form.ServiceId == Guid.Empty)
+        {
+            errorMessage = "Выберите клиента, мастера и услугу.";
+            return;
+        }
+
+        isSaving = true;
+        errorMessage = null;
+        try
+        {
+            if (editingId.HasValue)
+            {
+                await Api.UpdateAppointmentAsync(editingId.Value, form);
+                successMessage = "Запись обновлена.";
+            }
+            else
+            {
+                await Api.CreateAppointmentAsync(form);
+                successMessage = "Новая запись создана.";
+            }
+            showForm = false;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task DeleteAsync(AppointmentDto appointment)
+    {
+        var confirmed = await JS.InvokeAsync<bool>("confirm", "Удалить выбранную запись?");
+        if (!confirmed) return;
+
+        try
+        {
+            await Api.DeleteAppointmentAsync(appointment.Id);
+            successMessage = "Запись удалена.";
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private void CancelForm() => showForm = false;
+
+    private string ClientName(Guid id) => clients.FirstOrDefault(item => item.Id == id)?.FullName ?? "Клиент не найден";
+    private string MasterName(Guid id) => masters.FirstOrDefault(item => item.Id == id)?.FullName ?? "Мастер не найден";
+    private string ServiceName(Guid id) => services.FirstOrDefault(item => item.Id == id)?.Name ?? "Услуга не найдена";
+
+    private static CreateAppointmentDto NewForm() => new()
+    {
+        StartTime = DateTime.Now.AddHours(1),
+        IsRegular = false
+    };
+}

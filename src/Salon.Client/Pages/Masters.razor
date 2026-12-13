@@ -1,0 +1,246 @@
+@page "/masters"
+@inject SalonApiClient Api
+@inject IJSRuntime JS
+
+<PageTitle>Мастера — Atelier</PageTitle>
+
+<section class="page-heading-row">
+    <div>
+        <div class="eyebrow">КОМАНДА САЛОНА</div>
+        <h1>Мастера</h1>
+        <p class="page-lead">Специалисты салона, их специализация и опыт работы.</p>
+    </div>
+    <button class="button button-primary" @onclick="StartCreate">＋ Добавить мастера</button>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-error">@errorMessage</div>
+}
+@if (!string.IsNullOrWhiteSpace(successMessage))
+{
+    <div class="alert alert-success">@successMessage</div>
+}
+
+@if (showForm)
+{
+    <section class="panel form-panel">
+        <div class="panel-heading">
+            <div>
+                <div class="eyebrow">КАРТОЧКА МАСТЕРА</div>
+                <h2>@(editingId.HasValue ? "Редактирование мастера" : "Новый мастер")</h2>
+            </div>
+            <button class="icon-button" type="button" title="Закрыть" @onclick="CancelForm">×</button>
+        </div>
+        <EditForm Model="@form" OnValidSubmit="@SaveAsync">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            <div class="form-grid">
+                <div class="field field-wide">
+                    <label for="master-name">ФИО</label>
+                    <InputText id="master-name" class="form-control" @bind-Value="form.FullName" placeholder="Петрова Мария Александровна" />
+                    <ValidationMessage For="@(() => form.FullName)" />
+                </div>
+                <div class="field">
+                    <label for="master-passport">Номер паспорта</label>
+                    <InputText id="master-passport" class="form-control" @bind-Value="form.PassportNumber" placeholder="10 цифр без пробелов" maxlength="10" />
+                    <ValidationMessage For="@(() => form.PassportNumber)" />
+                </div>
+                <div class="field">
+                    <label for="master-specialization">Специализация</label>
+                    <InputText id="master-specialization" class="form-control" @bind-Value="form.Specialization" placeholder="Парикмахер-стилист" />
+                    <ValidationMessage For="@(() => form.Specialization)" />
+                </div>
+                <div class="field">
+                    <label for="master-gender">Пол</label>
+                    <InputSelect id="master-gender" class="form-control" @bind-Value="form.Gender">
+                        <option value="Male">Мужской</option>
+                        <option value="Female">Женский</option>
+                    </InputSelect>
+                </div>
+                <div class="field">
+                    <label for="master-birth">Дата рождения</label>
+                    <InputDate id="master-birth" class="form-control" @bind-Value="form.BirthDate" />
+                    <ValidationMessage For="@(() => form.BirthDate)" />
+                </div>
+                <div class="field">
+                    <label for="master-experience">Стаж работы, лет</label>
+                    <InputNumber id="master-experience" class="form-control" @bind-Value="form.ExperienceYears" min="0" max="60" />
+                    <ValidationMessage For="@(() => form.ExperienceYears)" />
+                </div>
+            </div>
+            <div class="form-actions">
+                <button class="button button-primary" type="submit" disabled="@isSaving">@(isSaving ? "Сохранение..." : "Сохранить")</button>
+                <button class="button button-secondary" type="button" @onclick="CancelForm">Отмена</button>
+            </div>
+        </EditForm>
+    </section>
+}
+
+<section class="panel table-panel">
+    <div class="panel-heading table-heading">
+        <div>
+            <div class="eyebrow">СПИСОК СПЕЦИАЛИСТОВ</div>
+            <h2>Команда <span class="count-pill">@masters.Count</span></h2>
+        </div>
+        <div class="search-box"><span>⌕</span><input aria-label="Поиск мастеров" placeholder="Поиск по ФИО или специализации" @bind="searchText" @bind:event="oninput" /></div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="loading-panel"><span class="loader"></span>Загружаем мастеров...</div>
+    }
+    else if (!FilteredMasters.Any())
+    {
+        <div class="empty-inline">Мастера не найдены.</div>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead><tr><th>Мастер</th><th>Специализация</th><th>Стаж</th><th>Пол</th><th>Дата рождения</th><th class="actions-column">Действия</th></tr></thead>
+                <tbody>
+                    @foreach (var master in FilteredMasters)
+                    {
+                        <tr>
+                            <td><div class="person-cell"><span class="avatar avatar-lilac">@Initials(master.FullName)</span><strong>@master.FullName</strong></div></td>
+                            <td>@master.Specialization</td>
+                            <td><span class="experience-pill">@master.ExperienceYears лет</span></td>
+                            <td>@GenderLabel(master.Gender)</td>
+                            <td>@master.BirthDate.ToString("dd.MM.yyyy")</td>
+                            <td class="row-actions">
+                                <button class="icon-button" type="button" title="Редактировать" @onclick="() => StartEdit(master)">✎</button>
+                                <button class="icon-button danger-button" type="button" title="Удалить" @onclick="() => DeleteAsync(master)">⌫</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    private List<MasterDto> masters = [];
+    private CreateMasterDto form = NewForm();
+    private Guid? editingId;
+    private bool showForm;
+    private bool isLoading = true;
+    private bool isSaving;
+    private string searchText = string.Empty;
+    private string? errorMessage;
+    private string? successMessage;
+
+    private IEnumerable<MasterDto> FilteredMasters => masters.Where(master =>
+        string.IsNullOrWhiteSpace(searchText)
+        || master.FullName.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+        || master.Specialization.Contains(searchText, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        try
+        {
+            masters = await Api.GetMastersAsync();
+            errorMessage = null;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void StartCreate()
+    {
+        form = NewForm();
+        editingId = null;
+        showForm = true;
+        errorMessage = null;
+        successMessage = null;
+    }
+
+    private void StartEdit(MasterDto master)
+    {
+        form = new CreateMasterDto
+        {
+            FullName = master.FullName,
+            Gender = master.Gender,
+            BirthDate = master.BirthDate,
+            PassportNumber = master.PassportNumber,
+            Specialization = master.Specialization,
+            ExperienceYears = master.ExperienceYears
+        };
+        editingId = master.Id;
+        showForm = true;
+        errorMessage = null;
+        successMessage = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        isSaving = true;
+        errorMessage = null;
+        try
+        {
+            if (editingId.HasValue)
+            {
+                await Api.UpdateMasterAsync(editingId.Value, form);
+                successMessage = "Данные мастера обновлены.";
+            }
+            else
+            {
+                await Api.CreateMasterAsync(form);
+                successMessage = "Мастер добавлен в команду.";
+            }
+            showForm = false;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task DeleteAsync(MasterDto master)
+    {
+        var confirmed = await JS.InvokeAsync<bool>("confirm", $"Удалить мастера «{master.FullName}»?");
+        if (!confirmed) return;
+
+        try
+        {
+            await Api.DeleteMasterAsync(master.Id);
+            successMessage = "Мастер удалён.";
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private void CancelForm() => showForm = false;
+
+    private static CreateMasterDto NewForm() => new()
+    {
+        Gender = Gender.Female,
+        BirthDate = DateOnly.FromDateTime(DateTime.Today.AddYears(-30))
+    };
+
+    private static string GenderLabel(Gender gender) => gender == Gender.Male ? "Мужской" : "Женский";
+
+    private static string Initials(string fullName)
+    {
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return string.Concat(parts.Take(2).Select(part => part[0])).ToUpperInvariant();
+    }
+}

@@ -11,10 +11,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Salon.Api\Salon.Api.csproj" />
+    <ProjectReference Include="..\Salon.Client\Salon.Client.csproj" />
     <ProjectReference Include="..\Salon.Generator\Salon.Generator.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" Version="13.6.5" />
     <PackageReference Include="Aspire.Hosting.Kafka" Version="13.6.5" />
     <PackageReference Include="Aspire.Hosting.MySql" Version="13.6.5" />
     <PackageReference Include="MySqlConnector" Version="2.6.2" />

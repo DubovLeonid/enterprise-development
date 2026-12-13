@@ -12,7 +12,8 @@
 * Salon.Infrastructure.EntityFrameworkCore — Слой инфраструктуры для работы с реальной БД (DbContext, EF-репозитории, миграции).
 * Salon.Infrastructure.Kafka — Слой инфраструктуры для работы с брокером сообщений: потребитель Kafka, который читает записи и сохраняет их через сервис записей.
 * Salon.Generator — Отдельное приложение: генерирует случайные записи клиентов (Bogus) и отправляет их в Kafka. Ссылается только на библиотеку контрактов.
-* Salon.Api — Веб-слой. Контроллеры, настройка DI, Swagger.
+* Salon.Api — Веб-слой. REST API, контроллеры, настройка DI, Swagger.
+* Salon.Client — отдельное клиентское приложение Blazor WebAssembly. Ссылается на Salon.Contracts и вызывает сервер по HTTP.
 * Salon.AppHost — Оркестратор .NET Aspire (точка входа для запуска).
 * Salon.ServiceDefaults — Общие настройки для Aspire.
 * Salon.Tests — Проект с юнит-тестами (xUnit).
@@ -62,6 +63,7 @@ Salon.Generator (AppointmentGenerator) → KafkaAppointmentProducer → топи
 ## Технологии
 * C# / .NET 10
 * ASP.NET Core Web API
+* Blazor WebAssembly
 * Entity Framework Core (Pomelo MySQL)
 * MySQL (в Docker-контейнере)
 * Apache Kafka (в Docker-контейнере) и Kafka UI
@@ -72,18 +74,42 @@ Salon.Generator (AppointmentGenerator) → KafkaAppointmentProducer → топи
 * Dependency Injection (внедрение зависимостей)
 
 ## Как запустить проект
-Убедитесь, что Docker Desktop запущен (зеленая иконка в трее).
-Склонируйте репозиторий:
-   ```bash
-   git clone <ссылка_на_репозиторий>
-Откройте файл решения Salon.slnx в Visual Studio.
 
-В «Обозревателе решений» нажмите правой кнопкой мыши на проект Salon.AppHost и выберите «Назначить запускаемым проектом» (Set as Startup Project).
+1. Убедитесь, что запущен Docker Desktop.
+2. Откройте `Salon.slnx` в Visual Studio.
+3. В обозревателе решений нажмите правой кнопкой мыши на `Salon.AppHost` и выберите «Назначить запускаемым проектом».
+4. Нажмите F5.
+5. Откроется Aspire Dashboard. Дождитесь запуска MySQL, Kafka, `salon-api`, `salon-generator` и `salon-client`.
+6. Откройте endpoint ресурса `salon-client`, чтобы перейти в интерфейс салона. Для Swagger откройте endpoint `salon-api` и добавьте `/swagger`.
 
-Нажмите F5 для запуска.
+## Лабораторная работа 5: Клиентское приложение (Blazor WebAssembly)
 
-Откроется Aspire Dashboard. Дождитесь, пока ресурсы mysql и salon-api загорятся зеленым (Running).
+В пятой лабораторной добавлено отдельное клиентское приложение `Salon.Client` на Blazor WebAssembly. Оно запускается в браузере и взаимодействует с `Salon.Api` по HTTP, используя DTO из `Salon.Contracts`. Прямых ссылок на серверные слои (`Salon.Api`, `Salon.Application`, инфраструктуру или базу данных) у клиента нет.
 
-Найдите карточку salon-api и нажмите на ссылку (например, https://localhost:7094).
+### Что есть в интерфейсе
 
-В браузере перейдите по адресу https://localhost:7094/swagger (порт смотрите в Aspire Dashboard или консоли), чтобы открыть Swagger UI.
+* **Обзор** — количество клиентов, мастеров, услуг и записей, быстрые переходы по разделам.
+* **Клиенты** — просмотр, добавление, редактирование и удаление клиентов.
+* **Мастера** — просмотр, добавление, редактирование и удаление мастеров.
+* **Услуги** — просмотр каталога, добавление, редактирование и удаление услуг.
+* **Записи** — просмотр и CRUD-операции над записями клиентов на услуги.
+* **Аналитика** — отображение всех пяти запросов из задания: опытные мастера, свободные окна выбранного мастера, топ-5 услуг, повторные записи за последний месяц и клиенты, записанные к нескольким мастерам.
+
+### Взаимодействие клиента и сервера
+
+`Salon.Client` отправляет запросы через `HttpClient` в `SalonApiClient`. Клиент передаёт DTO в JSON и получает JSON-ответы от REST API. Например, создание клиента выполняется запросом `POST /api/Clients`, а загрузка списка — `GET /api/Clients`.
+
+Адрес API задаётся в `src/Salon.Client/wwwroot/appsettings.json` параметром `ApiBaseUrl`. Для локального запуска используется `http://localhost:5285/`. Адрес клиента задаётся в `src/Salon.Client/Properties/launchSettings.json` — `http://localhost:5173`.
+
+В `Salon.Api/Program.cs` добавлена CORS-политика `SalonClient`, разрешающая обращения с адреса Blazor-клиента. В Development API не перенаправляет HTTP-запросы на HTTPS, чтобы браузер мог обращаться к локальному HTTP endpoint. Вне Development перенаправление на HTTPS сохраняется.
+
+### Запуск пятой лабораторной
+
+1. Убедитесь, что запущен Docker Desktop.
+2. Откройте `Salon.slnx` в Visual Studio.
+3. Назначьте `Salon.AppHost` запускаемым проектом.
+4. Запустите решение клавишей **F5**.
+5. В Aspire Dashboard дождитесь запуска `salon-api` и `salon-client`, а также MySQL и Kafka.
+6. Откройте endpoint ресурса `salon-client` в Aspire Dashboard. Должна появиться главная страница Atelier.
+
+При запуске без Aspire сначала запустите `Salon.Api`, затем `Salon.Client`. Для локальной разработки используйте адрес клиента `http://localhost:5173` и адрес API `http://localhost:5285`.

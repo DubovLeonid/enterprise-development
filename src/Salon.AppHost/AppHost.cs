@@ -24,12 +24,18 @@ builder.AddProject<Projects.Salon_Generator>("salon-generator")
     .WaitFor(kafka);
 
 // Сервер: читает записи из топика и сохраняет их в базу
-builder.AddProject<Projects.Salon_Api>("salon-api")
+var salonApi = builder.AddProject<Projects.Salon_Api>("salon-api")
     .WithEnvironment("Kafka__TopicName", kafkaTopic)
     .WithEnvironment("Kafka__ConsumerGroup", kafkaConsumerGroup)
     .WithReference(salonDb)
     .WithReference(kafka)
+    .WithExternalHttpEndpoints()
     .WaitFor(salonDb)
     .WaitFor(kafka);
+
+// Blazor WebAssembly выполняется в браузере и обращается к API по публичному HTTP-адресу.
+builder.AddProject<Projects.Salon_Client>("salon-client")
+    .WithExternalHttpEndpoints()
+    .WaitFor(salonApi);
 
 builder.Build().Run();

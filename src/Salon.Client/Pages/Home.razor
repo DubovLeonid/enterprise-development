@@ -1,0 +1,109 @@
+@page "/"
+@inject SalonApiClient Api
+
+<PageTitle>Обзор — Atelier</PageTitle>
+
+<section class="welcome-row">
+    <div>
+        <div class="eyebrow">СРЕДА ДЛЯ РАБОТЫ И ЗАБОТЫ</div>
+        <h1>Добро пожаловать в Atelier</h1>
+        <p class="page-lead">Всё самое важное о вашем салоне — в одном месте.</p>
+    </div>
+    <a class="button button-primary" href="/appointments">＋ Новая запись</a>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-error">@errorMessage</div>
+}
+
+@if (isLoading)
+{
+    <div class="loading-panel"><span class="loader"></span>Загружаем данные салона...</div>
+}
+else
+{
+    <section class="stat-grid">
+        <a class="stat-card" href="/clients">
+            <div class="stat-top"><span class="stat-icon icon-rose">♙</span><span class="stat-arrow">↗</span></div>
+            <div class="stat-value">@clientsCount</div>
+            <div class="stat-label">Клиентов в базе</div>
+            <div class="stat-foot">Перейти к клиентам</div>
+        </a>
+        <a class="stat-card" href="/masters">
+            <div class="stat-top"><span class="stat-icon icon-lilac">✧</span><span class="stat-arrow">↗</span></div>
+            <div class="stat-value">@mastersCount</div>
+            <div class="stat-label">Мастеров</div>
+            <div class="stat-foot">Команда салона</div>
+        </a>
+        <a class="stat-card" href="/services">
+            <div class="stat-top"><span class="stat-icon icon-sand">◇</span><span class="stat-arrow">↗</span></div>
+            <div class="stat-value">@servicesCount</div>
+            <div class="stat-label">Услуг в каталоге</div>
+            <div class="stat-foot">Каталог услуг</div>
+        </a>
+        <a class="stat-card" href="/appointments">
+            <div class="stat-top"><span class="stat-icon icon-green">▦</span><span class="stat-arrow">↗</span></div>
+            <div class="stat-value">@appointmentsCount</div>
+            <div class="stat-label">Всего записей</div>
+            <div class="stat-foot">Расписание салона</div>
+        </a>
+    </section>
+
+    <section class="content-grid home-content-grid">
+        <div class="panel">
+            <div class="panel-heading">
+                <div>
+                    <div class="eyebrow">БЫСТРЫЙ ДОСТУП</div>
+                    <h2>Рабочие разделы</h2>
+                </div>
+            </div>
+            <div class="quick-links">
+                <a href="/appointments" class="quick-link"><span class="quick-icon">▦</span><span><strong>Записи клиентов</strong><small>Создание и управление записями</small></span><span class="quick-chevron">›</span></a>
+                <a href="/clients" class="quick-link"><span class="quick-icon">♙</span><span><strong>Клиентская база</strong><small>Контакты и даты рождения</small></span><span class="quick-chevron">›</span></a>
+                <a href="/masters" class="quick-link"><span class="quick-icon">✧</span><span><strong>Команда мастеров</strong><small>Специализация и опыт работы</small></span><span class="quick-chevron">›</span></a>
+                <a href="/services" class="quick-link"><span class="quick-icon">◇</span><span><strong>Каталог услуг</strong><small>Категории, стоимость и длительность</small></span><span class="quick-chevron">›</span></a>
+            </div>
+        </div>
+        <div class="panel accent-panel">
+            <div class="eyebrow">АНАЛИТИКА</div>
+            <div class="accent-illustration">✦</div>
+            <h2>Принимайте решения на основе данных</h2>
+            <p>Смотрите популярность услуг, повторные визиты, свободные окна и активность клиентов.</p>
+            <a class="text-link" href="/analytics">Открыть аналитику <span>→</span></a>
+        </div>
+    </section>
+}
+
+@code {
+    private bool isLoading = true;
+    private int clientsCount;
+    private int mastersCount;
+    private int servicesCount;
+    private int appointmentsCount;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var clients = await Api.GetClientsAsync();
+            var masters = await Api.GetMastersAsync();
+            var services = await Api.GetServicesAsync();
+            var appointments = await Api.GetAppointmentsAsync();
+
+            clientsCount = clients.Count;
+            mastersCount = masters.Count;
+            servicesCount = services.Count;
+            appointmentsCount = appointments.Count;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

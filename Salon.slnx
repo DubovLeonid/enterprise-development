@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Salon.Api/Salon.Api.csproj" />
     <Project Path="src/Salon.AppHost/Salon.AppHost.csproj" />
+    <Project Path="src/Salon.Client/Salon.Client.csproj" />
     <Project Path="src/Salon.Application/Salon.Application.csproj" />
     <Project Path="src/Salon.Contracts/Salon.Contracts.csproj" />
     <Project Path="src/Salon.Domain/Salon.Domain.csproj" />
