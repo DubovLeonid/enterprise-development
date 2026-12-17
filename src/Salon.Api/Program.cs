@@ -85,6 +85,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 app.UseCors("SalonClient");
+app.UseAuthentication(); 
 app.UseAuthorization();
 app.MapControllers();
 

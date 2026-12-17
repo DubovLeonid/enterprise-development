@@ -91,7 +91,7 @@ else
                     @for (var i = 0; i < topServices.Top.Count; i++)
                     {
                         var item = topServices.Top[i];
-                        <div class="rank-row"><span class="rank-index">0@(i + 1)</span><span class="rank-main"><strong>@item.ServiceName</strong><small>@item.Category</small></span><strong class="rank-count">@item.Count <small>зап.</small></strong></div>
+                        <div class="rank-row"><span class="rank-index">0@(i + 1)</span><span class="rank-main"><strong>@item.ServiceName</strong><small>@CategoryLabel(item.Category)</small></span><strong class="rank-count">@item.Count <small>зап.</small></strong></div>
                     }
                 </div>
             }
@@ -166,6 +166,16 @@ else
     private LoyalClientsResponseDto? loyalClients;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private static string CategoryLabel(string category) => category switch
+    {
+        "Hairdressing" => "Парикмахерские",
+        "Nails" => "Маникюр и педикюр",
+        "Cosmetology" => "Косметология",
+        "Makeup" => "Макияж",
+        "Massage" => "Массаж",
+        _ => category 
+    };
 
     private async Task LoadAsync()
     {

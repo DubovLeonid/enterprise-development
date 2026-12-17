@@ -1,5 +1,6 @@
-using System.Net.Http.Json;
 using Salon.Contracts.Dtos;
+using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace Salon.Client.Services;
 
@@ -81,9 +82,45 @@ public sealed class SalonApiClient(HttpClient httpClient)
         }
 
         var details = await response.Content.ReadAsStringAsync();
-        var message = string.IsNullOrWhiteSpace(details)
-            ? response.ReasonPhrase
-            : details;
+        var message = response.ReasonPhrase ?? "Ошибка API";
+
+        if (!string.IsNullOrWhiteSpace(details))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(details);
+                var root = doc.RootElement;
+
+               
+                if (root.TryGetProperty("detail", out var detail))
+                    message = detail.GetString() ?? message;
+                else if (root.TryGetProperty("title", out var title))
+                    message = title.GetString() ?? message;
+
+               
+                if (root.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Object)
+                {
+                    var messages = new List<string>();
+                    foreach (var prop in errors.EnumerateObject())
+                    {
+                        if (prop.Value.ValueKind == JsonValueKind.Array)
+                        {
+                            foreach (var err in prop.Value.EnumerateArray())
+                            {
+                                messages.Add(err.GetString() ?? "");
+                            }
+                        }
+                    }
+                    if (messages.Count > 0)
+                        message = string.Join("; ", messages);
+                }
+            }
+            catch (JsonException)
+            {
+                
+                message = details;
+            }
+        }
 
         throw new HttpRequestException(
             $"Ошибка API ({(int)response.StatusCode}): {message}",
